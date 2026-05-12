@@ -40,6 +40,14 @@ typedef void (*gps_fix_callback_t)(const struct gps_telemetry *telemetry);
 
 #define GPS_RX_BUFFER_SIZE 1024
 
+enum {
+    GPS_DEFAULT_CONSTELLATION_GPS = true,
+    GPS_DEFAULT_CONSTELLATION_GLONASS = true,
+    GPS_DEFAULT_CONSTELLATION_GALILEO = true,
+    GPS_DEFAULT_CONSTELLATION_BDS = false,
+    GPS_DEFAULT_CONSTELLATION_QZSS = false,
+};
+
 struct gps_rx_buffer {
     volatile uint8_t data[GPS_RX_BUFFER_SIZE];
     volatile uint16_t head;

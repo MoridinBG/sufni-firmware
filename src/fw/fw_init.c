@@ -63,7 +63,9 @@ static void init_gps_sensor(void) {
     gps.on_fix = gps_fix_router_on_fix;
     if (gps_sensor_init(&gps)) {
         LOG("INIT", "GPS initialized\n");
-        if (!gps_sensor_configure(&gps, 1000 / config.gps_sample_rate, true, true, true, true, false)) {
+        if (!gps_sensor_configure(&gps, 1000 / config.gps_sample_rate, GPS_DEFAULT_CONSTELLATION_GPS,
+                                  GPS_DEFAULT_CONSTELLATION_GLONASS, GPS_DEFAULT_CONSTELLATION_GALILEO,
+                                  GPS_DEFAULT_CONSTELLATION_BDS, GPS_DEFAULT_CONSTELLATION_QZSS)) {
             LOG("INIT", "GPS configuration failed\n");
         }
         sleep_ms(50);

@@ -43,7 +43,7 @@ static void reset_config_defaults(struct config *cfg) {
         .timezone = "UTC0",
         .travel_sample_rate = 200,
         .imu_sample_rate = 200,
-        .gps_sample_rate = 1,
+        .gps_sample_rate = 5,
         .temperature_period_seconds = 30,
     };
 }

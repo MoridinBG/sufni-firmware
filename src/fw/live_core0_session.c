@@ -439,8 +439,9 @@ bool live_stream_core0_start(const struct live_start_request *req, struct live_s
                 LOG("LIVE", "Start failed: GPS power_on failed\n");
                 resp->accepted_gps_fix_hz = 0u;
                 resp->gps_fix_interval_ms = 0u;
-            } else if (!gps_sensor_configure(&gps, (uint16_t)resp->gps_fix_interval_ms, true, true, true, true,
-                                             false)) {
+            } else if (!gps_sensor_configure(&gps, (uint16_t)resp->gps_fix_interval_ms, GPS_DEFAULT_CONSTELLATION_GPS,
+                                             GPS_DEFAULT_CONSTELLATION_GLONASS, GPS_DEFAULT_CONSTELLATION_GALILEO,
+                                             GPS_DEFAULT_CONSTELLATION_BDS, GPS_DEFAULT_CONSTELLATION_QZSS)) {
                 LOG("LIVE", "Start failed: GPS configure failed (interval=%u ms)\n",
                     (unsigned)resp->gps_fix_interval_ms);
                 gps.power_off(&gps);

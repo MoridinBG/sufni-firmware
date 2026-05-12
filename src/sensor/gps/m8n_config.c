@@ -227,9 +227,6 @@ static bool m8n_log_actual_gnss_mix(const struct m8n_ubx_io *io) {
 
 static bool m8n_configure_gnss(const struct m8n_ubx_io *io, bool gps_en, bool glonass_en, bool galileo_en, bool bds_en,
                                bool qzss_en) {
-    (void)galileo_en;
-    (void)qzss_en;
-
     uint8_t payload[UBX_MAX_PAYLOAD];
     int response_len = m8n_poll_response(io, UBX_CLASS_CFG, UBX_ID_CFG_GNSS, NULL, 0, payload, sizeof(payload), 1000);
     if (response_len < 4 || response_len > (int)sizeof(payload)) {
@@ -257,16 +254,16 @@ static bool m8n_configure_gnss(const struct m8n_ubx_io *io, bool gps_en, bool gl
                 m8n_set_gnss_block_enabled(block, gps_en);
                 break;
             case M8N_GNSS_ID_SBAS:
-                m8n_set_gnss_block_enabled(block, true);
+                m8n_set_gnss_block_enabled(block, false);
                 break;
             case M8N_GNSS_ID_GALILEO:
-                m8n_set_gnss_block_enabled(block, false);
+                m8n_set_gnss_block_enabled(block, galileo_en);
                 break;
             case M8N_GNSS_ID_BEIDOU:
                 m8n_set_gnss_block_enabled(block, want_beidou);
                 break;
             case M8N_GNSS_ID_QZSS:
-                m8n_set_gnss_block_enabled(block, true);
+                m8n_set_gnss_block_enabled(block, qzss_en);
                 break;
             case M8N_GNSS_ID_GLONASS:
                 m8n_set_gnss_block_enabled(block, want_glonass);
