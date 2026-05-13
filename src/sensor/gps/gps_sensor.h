@@ -60,6 +60,7 @@ struct gps_uart_comm {
     uint rx_gpio;
     uint baudrate;
     struct gps_rx_buffer rx_buffer;
+    volatile uint32_t rx_overflow_count;
 };
 
 struct gps_i2c_comm {
@@ -145,6 +146,7 @@ bool gps_sensor_hot_start(struct gps_sensor *gps);
 bool gps_sensor_cold_start(struct gps_sensor *gps);
 bool gps_sensor_power_on(struct gps_sensor *gps);
 bool gps_sensor_power_off(struct gps_sensor *gps);
+uint32_t gps_sensor_rx_overflow_count(struct gps_sensor *gps);
 
 extern struct gps_sensor gps;
 

@@ -83,3 +83,10 @@ bool gps_sensor_power_off(struct gps_sensor *gps) {
     }
     return false;
 }
+
+uint32_t gps_sensor_rx_overflow_count(struct gps_sensor *gps) {
+    if (gps == NULL || gps->protocol != GPS_PROTOCOL_UART) {
+        return 0;
+    }
+    return gps->comm.uart.rx_overflow_count;
+}

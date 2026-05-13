@@ -31,6 +31,8 @@ static void gps_uart_irq_handler(void) {
         if (next_head != buf->tail) {
             buf->data[buf->head] = byte;
             buf->head = next_head;
+        } else {
+            gps.comm.uart.rx_overflow_count++;
         }
     }
 }
