@@ -17,16 +17,6 @@ void recording_start_gps_timer(ssd1306_t *disp);
 void recording_stop_gps_timer(void);
 #endif
 
-extern struct travel_record travel_databuffer2[];
-
-#if HAS_GPS
-extern struct gps_record gps_databuffer2[];
-#endif
-
-#if HAS_IMU
-extern struct imu_record imu_databuffer2[];
-#endif
-
 void recording_reset_buffers(void);
 void recording_start(ssd1306_t *disp);
 void recording_stop(void);

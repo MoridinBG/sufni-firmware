@@ -38,6 +38,7 @@ add_executable(sufni-suspension-telemetry
     src/fw/fw_init.c
     src/fw/data_acquisition.c
     src/fw/data_storage.c
+    src/fw/storage_queue.c
     src/fw/display.c
     src/fw/helpers.c
     src/fw/live_stream_shared.c

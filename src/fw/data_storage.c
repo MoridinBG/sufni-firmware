@@ -5,6 +5,7 @@
 
 #include "sensor_setup.h"
 #include "sst.h"
+#include "storage_queue.h"
 
 #include "../ntp/ntp.h"
 #include "../util/config.h"
@@ -13,6 +14,7 @@
 #include "ff.h"
 #include "pico/multicore.h"
 #include "pico/platform.h"
+#include "pico/time.h"
 #include "pico/unique_id.h"
 
 #include <stdbool.h>
@@ -21,6 +23,11 @@
 
 static FIL recording;
 static bool recording_open = false;
+static uint32_t unsynced_bytes = 0;
+static uint64_t max_chunk_write_us = 0;
+static uint64_t max_sync_us = 0;
+
+#define STORAGE_SYNC_THRESHOLD_BYTES (64u * 1024u)
 
 static void storage_send_event(enum storage_session_event event_id) {
     multicore_fifo_push_blocking(CORE1_FIFO_WORD(CORE1_FIFO_FAMILY_STORAGE_EVENT, event_id));
@@ -171,12 +178,17 @@ static int open_datafile(void) {
     return index;
 }
 
-static FRESULT write_chunk(uint8_t type, const void *payload, uint16_t bytes) {
+static FRESULT write_chunk_unsynced(uint8_t type, const void *payload, uint16_t bytes) {
     FSIZE_t start = f_tell(&recording);
     struct chunk_header ch = {type, bytes};
+    uint64_t start_us = time_us_64();
     FRESULT fr = write_exact(&ch, sizeof(ch));
     if (fr == FR_OK && bytes > 0) {
         fr = write_exact(payload, bytes);
+    }
+    uint64_t elapsed_us = time_us_64() - start_us;
+    if (elapsed_us > max_chunk_write_us) {
+        max_chunk_write_us = elapsed_us;
     }
     if (fr != FR_OK) {
         FRESULT rollback_fr = f_lseek(&recording, start);
@@ -188,100 +200,160 @@ static FRESULT write_chunk(uint8_t type, const void *payload, uint16_t bytes) {
         }
         return rollback_fr == FR_OK ? fr : rollback_fr;
     }
-    return f_sync(&recording);
+    unsynced_bytes += sizeof(ch) + bytes;
+    return FR_OK;
+}
+
+static FRESULT storage_sync_if_due(bool force) {
+    uint64_t start_us;
+    uint64_t elapsed_us;
+    FRESULT fr;
+
+    if (unsynced_bytes == 0) {
+        return FR_OK;
+    }
+    if (!force && unsynced_bytes < STORAGE_SYNC_THRESHOLD_BYTES) {
+        return FR_OK;
+    }
+
+    start_us = time_us_64();
+    fr = f_sync(&recording);
+    elapsed_us = time_us_64() - start_us;
+    if (elapsed_us > max_sync_us) {
+        max_sync_us = elapsed_us;
+    }
+    if (fr == FR_OK) {
+        unsynced_bytes = 0;
+    }
+    return fr;
+}
+
+static int storage_close_success(void) {
+    FRESULT fr = storage_sync_if_due(true);
+    if (fr != FR_OK) {
+        return fail_session("Sync recording", fr);
+    }
+
+    LOG("STORAGE", "max_write_us=%llu max_sync_us=%llu\n", max_chunk_write_us, max_sync_us);
+
+    if (recording_open) {
+        fr = f_close(&recording);
+        recording_open = false;
+        if (fr != FR_OK) {
+            LOG("STORAGE", "Close failed: %d\n", fr);
+            return storage_backend_status_from_fresult(fr);
+        }
+    }
+    return 0;
+}
+
+static int storage_abort_session(int32_t reason) {
+    FRESULT fr;
+
+    storage_queue_drop_pending_submits();
+    storage_queue_drop_pending_returns();
+
+    if (unsynced_bytes > 0) {
+        fr = f_sync(&recording);
+        if (fr != FR_OK) {
+            LOG("STORAGE", "Abort sync failed: %d\n", fr);
+        } else {
+            unsynced_bytes = 0;
+        }
+    }
+
+    if (recording_open) {
+        fr = f_close(&recording);
+        recording_open = false;
+        if (fr != FR_OK) {
+            LOG("STORAGE", "Abort close failed: %d\n", fr);
+        }
+    }
+
+    return reason < 0 ? reason : STORAGE_BACKEND_STATUS_ABORTED;
+}
+
+static FRESULT storage_write_descriptor(const struct storage_descriptor *descriptor) {
+    uint16_t bytes;
+    FRESULT fr;
+
+    if (descriptor == NULL) {
+        return FR_INT_ERR;
+    }
+
+    bytes = (uint16_t)(descriptor->record_count * descriptor->record_size);
+    fr = write_chunk_unsynced(descriptor->chunk_type, descriptor->buffer, bytes);
+    if (fr != FR_OK) {
+        return fr;
+    }
+
+    if (!storage_queue_return_buffer(descriptor->buffer_kind, descriptor->buffer)) {
+        return FR_INT_ERR;
+    }
+
+    if (descriptor->chunk_type == CHUNK_TYPE_MARKER) {
+        fr = storage_sync_if_due(true);
+    }
+
+    return fr;
 }
 
 int storage_session_run(void) {
-    int index = 0;
-    uint32_t command_word;
-    uint16_t size;
-    FRESULT fr;
-    struct travel_record *travel_buffer;
-#if HAS_GPS
-    struct gps_record *gps_buffer;
-#endif
-#if HAS_IMU
-    struct imu_record *imu_buffer;
-    struct temperature_record *temperature_buffer;
-#endif
+    int index;
+    uint32_t command_word = multicore_fifo_pop_blocking();
+    struct storage_descriptor descriptor;
+    struct storage_control_request control_request = {0};
+
+    if (!core1_fifo_is_family(command_word, CORE1_FIFO_FAMILY_STORAGE_CMD) ||
+        CORE1_FIFO_ID(command_word) != STORAGE_CMD_OPEN) {
+        return fail_session("Expected storage open", FR_INT_ERR);
+    }
+
+    storage_queue_reset();
+    storage_control_reset();
+    unsynced_bytes = 0;
+    max_chunk_write_us = 0;
+    max_sync_us = 0;
+
+    index = open_datafile();
+    storage_send_event(STORAGE_EVENT_OPEN_RESULT);
+    multicore_fifo_push_blocking((uint32_t)index);
+    if (index < 0) {
+        return index;
+    }
 
     while (true) {
-        command_word = multicore_fifo_pop_blocking();
-        if (!core1_fifo_is_family(command_word, CORE1_FIFO_FAMILY_STORAGE_CMD)) {
-            return fail_session("Non-storage FIFO word", FR_INT_ERR);
+        bool wrote = false;
+
+        while (storage_queue_pop_submit(&descriptor)) {
+            FRESULT fr = storage_write_descriptor(&descriptor);
+            if (fr != FR_OK) {
+                return fail_session("Write queued chunk", fr);
+            }
+            wrote = true;
+
+            if (storage_control_snapshot(&control_request) && control_request.type == STORAGE_CONTROL_ABORT) {
+                return storage_abort_session(control_request.reason);
+            }
         }
 
-        switch (CORE1_FIFO_ID(command_word)) {
-            case STORAGE_CMD_OPEN:
-                index = open_datafile();
-                storage_send_event(STORAGE_EVENT_OPEN_RESULT);
-                multicore_fifo_push_blocking(index);
-                multicore_fifo_push_blocking((uintptr_t)travel_databuffer2);
-#if HAS_IMU
-                multicore_fifo_push_blocking((uintptr_t)imu_databuffer2);
-#endif
-#if HAS_GPS
-                multicore_fifo_push_blocking((uintptr_t)gps_databuffer2);
-#endif
-                break;
-            case STORAGE_CMD_DUMP_TRAVEL:
-                size = (uint16_t)multicore_fifo_pop_blocking();
-                travel_buffer = (struct travel_record *)((uintptr_t)multicore_fifo_pop_blocking());
-                storage_send_event(STORAGE_EVENT_BUFFER_RETURNED);
-                multicore_fifo_push_blocking((uintptr_t)travel_buffer);
-                fr = write_chunk(CHUNK_TYPE_TRAVEL, travel_buffer, (uint16_t)(size * sizeof(*travel_buffer)));
-                if (fr != FR_OK)
-                    return fail_session("Write travel chunk", fr);
-                break;
-#if HAS_GPS
-            case STORAGE_CMD_DUMP_GPS:
-                size = (uint16_t)multicore_fifo_pop_blocking();
-                gps_buffer = (struct gps_record *)((uintptr_t)multicore_fifo_pop_blocking());
-                storage_send_event(STORAGE_EVENT_BUFFER_RETURNED);
-                multicore_fifo_push_blocking((uintptr_t)gps_buffer);
-                fr = write_chunk(CHUNK_TYPE_GPS, gps_buffer, (uint16_t)(size * sizeof(*gps_buffer)));
-                if (fr != FR_OK)
-                    return fail_session("Write GPS chunk", fr);
-                break;
-#endif
-#if HAS_IMU
-            case STORAGE_CMD_DUMP_IMU:
-                size = (uint16_t)multicore_fifo_pop_blocking();
-                imu_buffer = (struct imu_record *)((uintptr_t)multicore_fifo_pop_blocking());
-                storage_send_event(STORAGE_EVENT_BUFFER_RETURNED);
-                multicore_fifo_push_blocking((uintptr_t)imu_buffer);
-                fr = write_chunk(CHUNK_TYPE_IMU, imu_buffer, (uint16_t)(size * sizeof(*imu_buffer)));
-                if (fr != FR_OK)
-                    return fail_session("Write IMU chunk", fr);
-                break;
-            case STORAGE_CMD_DUMP_TEMPERATURE:
-                size = (uint16_t)multicore_fifo_pop_blocking();
-                temperature_buffer = (struct temperature_record *)((uintptr_t)multicore_fifo_pop_blocking());
-                storage_send_event(STORAGE_EVENT_BUFFER_RETURNED);
-                multicore_fifo_push_blocking((uintptr_t)temperature_buffer);
-                fr = write_chunk(CHUNK_TYPE_TEMPERATURE, temperature_buffer,
-                                 (uint16_t)(size * sizeof(*temperature_buffer)));
-                if (fr != FR_OK)
-                    return fail_session("Write temperature chunk", fr);
-                break;
-#endif
-            case STORAGE_CMD_MARKER:
-                fr = write_chunk(CHUNK_TYPE_MARKER, NULL, 0);
-                if (fr != FR_OK)
-                    return fail_session("Write marker chunk", fr);
-                break;
-            case STORAGE_CMD_FINISH:
-                if (recording_open) {
-                    fr = f_close(&recording);
-                    recording_open = false;
-                    if (fr != FR_OK) {
-                        LOG("STORAGE", "Close failed: %d\n", fr);
-                        return storage_backend_status_from_fresult(fr);
-                    }
-                }
-                return 0;
-            default:
-                return fail_session("Unknown storage command", FR_INT_ERR);
+        if (wrote) {
+            FRESULT fr = storage_sync_if_due(false);
+            if (fr != FR_OK) {
+                return fail_session("Sync recording", fr);
+            }
         }
+
+        if (!storage_control_snapshot(&control_request)) {
+            return fail_session("Read storage control", FR_INT_ERR);
+        }
+        if (control_request.type == STORAGE_CONTROL_ABORT) {
+            return storage_abort_session(control_request.reason);
+        }
+        if (control_request.type == STORAGE_CONTROL_FINISH && !storage_queue_has_pending_submit()) {
+            return storage_close_success();
+        }
+
+        tight_loop_contents();
     }
 }

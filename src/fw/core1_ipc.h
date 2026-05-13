@@ -112,17 +112,10 @@ struct core1_network_session_status_mailbox {
 
 enum storage_session_command {
     STORAGE_CMD_OPEN = 1,
-    STORAGE_CMD_DUMP_TRAVEL = 2,
-    STORAGE_CMD_DUMP_GPS = 3,
-    STORAGE_CMD_DUMP_IMU = 4,
-    STORAGE_CMD_FINISH = 5,
-    STORAGE_CMD_MARKER = 6,
-    STORAGE_CMD_DUMP_TEMPERATURE = 7,
 };
 
 enum storage_session_event {
     STORAGE_EVENT_OPEN_RESULT = 1,
-    STORAGE_EVENT_BUFFER_RETURNED = 2,
 };
 
 static inline uint32_t core1_mailbox_begin_write(volatile uint32_t *publish_generation) {
