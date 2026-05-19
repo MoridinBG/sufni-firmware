@@ -563,10 +563,6 @@ void recording_on_gps_fix(const struct gps_telemetry *telemetry) {
     gps_last_satellites = telemetry->satellites;
     gps_last_epe = telemetry->epe_3d;
 
-    if (gps.fix_tracker.ready == false) {
-        LOG("GPS", "No reliable fix. sats=%d epe=%.1f\n", telemetry->satellites, telemetry->epe_3d);
-    }
-
     if (!recording_accepting_samples || state != RECORD) {
         return;
     }

@@ -502,6 +502,8 @@ bool tcpserver_run(struct tcpserver *server, tcpserver_stop_requested_fn stop_re
 
         tcpserver_report_client_status_change(server, &reported_client_status, wifi_station_connected);
 
+        log_core1_drain();
+
         skip_sleep = skip_sleep || tcpserver_consume_ack_wakeup(server);
         if (!skip_sleep) {
             sleep_ms(1);
@@ -510,6 +512,7 @@ bool tcpserver_run(struct tcpserver *server, tcpserver_stop_requested_fn stop_re
 
     LOG("TCP", "Server stopping\n");
     tcpserver_teardown(server);
+    log_core1_flush();
     return true;
 }
 

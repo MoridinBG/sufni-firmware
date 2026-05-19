@@ -45,6 +45,7 @@ static int fail_session(const char *what, FRESULT fr) {
         recording_open = false;
     }
     LOG("STORAGE", "%s failed: %d\n", what, fr);
+    log_core1_flush();
     return storage_backend_status_from_fresult(fr);
 }
 
@@ -244,6 +245,7 @@ static int storage_close_success(void) {
             return storage_backend_status_from_fresult(fr);
         }
     }
+    log_core1_flush();
     return 0;
 }
 
@@ -270,6 +272,7 @@ static int storage_abort_session(int32_t reason) {
         }
     }
 
+    log_core1_flush();
     return reason < 0 ? reason : STORAGE_BACKEND_STATUS_ABORTED;
 }
 
@@ -331,6 +334,7 @@ int storage_session_run(void) {
                 return fail_session("Write queued chunk", fr);
             }
             wrote = true;
+            log_core1_drain();
 
             if (storage_control_snapshot(&control_request) && control_request.type == STORAGE_CONTROL_ABORT) {
                 return storage_abort_session(control_request.reason);
@@ -343,6 +347,8 @@ int storage_session_run(void) {
                 return fail_session("Sync recording", fr);
             }
         }
+
+        log_core1_drain();
 
         if (!storage_control_snapshot(&control_request)) {
             return fail_session("Read storage control", FR_INT_ERR);

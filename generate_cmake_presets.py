@@ -66,14 +66,14 @@ def generate():
     ]
 
     # Defaults: spi microsd, i2c display, as5600 fork, as5600 shock,
-    # mpu6050 frame imu, lsm6dso i2c fork imu, none rear imu, lc76g gps.
+    # mpu6050 frame imu, lsm6dso i2c fork imu, none rear imu, M8N gps.
 
     board = get_choice("Select Board:", boards, 1) # Default Pico 2
     microsd = get_choice("Select MicroSD connection:", microsd_options, 0) # Default SPI
     display = get_choice("Select Display connection:", display_options, 0) # Default I2C
     fork = get_choice("Select Fork sensor:", fork_options, 0) # Default AS5600
     shock = get_choice("Select Shock sensor:", shock_options, 0) # Default AS5600
-    gps_module = get_choice("GPS Module:", gps_modules, 1) # Default LC76G
+    gps_module = get_choice("GPS Module:", gps_modules, 2) # Default LC76G
 
     print("\n--- IMU Configuration ---")
 
@@ -102,7 +102,7 @@ def generate():
         {"name": "OFF", "display_name": "Off"},
         {"name": "ON", "display_name": "On"}
     ]
-    log_to_file = get_choice("Log to file:", log_to_file_options, 1)  # Default On
+    log_to_file = get_choice("Log to file:", log_to_file_options, 0)  # Default Off
 
     # Construct the cache variables
     cache_variables = {

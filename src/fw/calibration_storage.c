@@ -5,13 +5,23 @@
 
 #define CALIBRATION_FILENAME "CALIBRATION"
 
-bool calibration_file_exists(void) { return f_stat(CALIBRATION_FILENAME, NULL) == FR_OK; }
+bool calibration_file_exists(void) {
+    log_core0_filesystem_enter();
+    bool exists = f_stat(CALIBRATION_FILENAME, NULL) == FR_OK;
+    log_core0_filesystem_exit();
+    return exists;
+}
 
 bool calibration_load(struct calibration_data *data) {
     FIL fil;
+    bool ok = false;
+
+    log_core0_filesystem_enter();
+
     FRESULT fr = f_open(&fil, CALIBRATION_FILENAME, FA_OPEN_EXISTING | FA_READ);
     if (fr != FR_OK) {
         LOG("CAL", "No CALIBRATION file found\n");
+        log_core0_filesystem_exit();
         return false;
     }
 
@@ -23,6 +33,7 @@ bool calibration_load(struct calibration_data *data) {
     if (fr != FR_OK || br != 1 || magic != TRAVEL_MAGIC) {
         LOG("CAL", "Invalid travel magic: 0x%02x\n", magic);
         f_close(&fil);
+        log_core0_filesystem_exit();
         return false;
     }
 
@@ -67,14 +78,20 @@ bool calibration_load(struct calibration_data *data) {
     }
 
     f_close(&fil);
-    return true;
+    ok = true;
+    log_core0_filesystem_exit();
+    return ok;
 }
 
 bool calibration_create_with_travel(const struct travel_cal_data *travel) {
     FIL fil;
+
+    log_core0_filesystem_enter();
+
     FRESULT fr = f_open(&fil, CALIBRATION_FILENAME, FA_CREATE_ALWAYS | FA_WRITE);
     if (fr != FR_OK) {
         LOG("CAL", "Failed to create CALIBRATION file\n");
+        log_core0_filesystem_exit();
         return false;
     }
 
@@ -92,14 +109,19 @@ bool calibration_create_with_travel(const struct travel_cal_data *travel) {
     LOG("CAL", "Travel saved: fork=0x%04x inv=%d, shock=0x%04x inv=%d\n", travel->fork_baseline, travel->fork_inverted,
         travel->shock_baseline, travel->shock_inverted);
 
+    log_core0_filesystem_exit();
     return true;
 }
 
 bool calibration_append_imu(char magic, const struct imu_cal_data *imu) {
     FIL fil;
+
+    log_core0_filesystem_enter();
+
     FRESULT fr = f_open(&fil, CALIBRATION_FILENAME, FA_OPEN_EXISTING | FA_WRITE);
     if (fr != FR_OK) {
         LOG("CAL", "Failed to open CALIBRATION file for IMU append\n");
+        log_core0_filesystem_exit();
         return false;
     }
 
@@ -119,5 +141,6 @@ bool calibration_append_imu(char magic, const struct imu_cal_data *imu) {
 
     LOG("CAL", "IMU calibration appended (magic=%c)\n", magic);
 
+    log_core0_filesystem_exit();
     return true;
 }

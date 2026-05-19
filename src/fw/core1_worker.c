@@ -4,9 +4,11 @@
 
 #include "../net/tcpserver.h"
 #include "../net/wifi.h"
+#include "../util/log.h"
 
 #include "pico/multicore.h"
 #include "pico/platform.h"
+#include "pico/time.h"
 
 #include <stdint.h>
 
@@ -426,8 +428,16 @@ bool core1_wait_for_event(enum core1_dispatch_event expected_event, int32_t *eve
 void core1_worker_main(void) {
     core1_set_mode(CORE1_MODE_IDLE);
     core1_publish_network_session_status(0, 0, NETWORK_SESSION_PHASE_IDLE, NETWORK_SESSION_ERR_NONE);
+    log_core1_start();
 
     while (true) {
+        log_core1_drain();
+
+        if (!multicore_fifo_rvalid()) {
+            sleep_ms(1);
+            continue;
+        }
+
         uint32_t command_word = multicore_fifo_pop_blocking();
         if (!core1_fifo_is_family(command_word, CORE1_FIFO_FAMILY_DISPATCH_CMD)) {
             core1_worker_status.last_error = PICO_ERROR_GENERIC;
@@ -448,5 +458,7 @@ void core1_worker_main(void) {
                 core1_set_mode(CORE1_MODE_IDLE);
                 break;
         }
+
+        log_core1_flush();
     }
 }

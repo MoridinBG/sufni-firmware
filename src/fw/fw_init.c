@@ -34,6 +34,7 @@
 #include <time.h>
 
 static void halt_with_message(ssd1306_t *disp, const char *message) {
+    log_close();
     display_message(disp, message);
     while (true) { tight_loop_contents(); }
 }
@@ -172,6 +173,7 @@ static void init_calibration_context(struct calibration_ctx *cal_ctx, ssd1306_t 
 
 static void run_calibration(struct calibration_ctx *cal_ctx) {
     if (calibration_check_needed(cal_ctx) && !calibration_run(cal_ctx)) {
+        log_close();
         while (true) { tight_loop_contents(); }
     }
 
@@ -213,7 +215,6 @@ enum state fw_init(ssd1306_t *disp, struct ds3231 *rtc, struct calibration_ctx *
     init_gps_sensor();
 #endif
 
-    multicore_launch_core1(&core1_worker_main);
     init_runtime();
 
     // Sleep/wake restores these registers after deep sleep, so capture the post-init baseline once here.
@@ -224,6 +225,8 @@ enum state fw_init(ssd1306_t *disp, struct ds3231 *rtc, struct calibration_ctx *
     init_calibration_context(cal_ctx, disp);
     run_calibration(cal_ctx);
     register_buttons(button_handlers);
+    log_pre_core1_flush();
+    multicore_launch_core1(&core1_worker_main);
 
     return IDLE;
 }
