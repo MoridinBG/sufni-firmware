@@ -70,7 +70,7 @@ static void init_gps_sensor(void) {
             LOG("INIT", "GPS configuration failed\n");
         }
         sleep_ms(50);
-        gps.power_off(&gps);
+        gps_sensor_power_off(&gps);
         LOG("INIT", "GPS powered off to save power\n");
     } else {
         LOG("INIT", "GPS not found or failed to initialize\n");

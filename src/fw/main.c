@@ -96,8 +96,8 @@ static void on_rec_start() {
 #if HAS_GPS
     if (gps.available) {
         LOG("REC", "GPS available, entering GPS wait state\n");
-        if (!gps.fix_tracker.ready) {
-            gps.power_on(&gps);
+        if (!gps_sensor_power_on(&gps)) {
+            LOG("REC", "GPS power on failed\n");
         }
         state = GPS_WAIT;
         recording_start_gps_timer(&disp);
@@ -117,7 +117,7 @@ static void on_gps_wait() {
     if (skip_gps_recording) {
         LOG("REC", "GPS skipped, starting recording without GPS\n");
         recording_stop_gps_timer();
-        gps.power_off(&gps);
+        gps_sensor_power_off(&gps);
         LOG("REC", "GPS powered off\n");
         state = RECORD;
         recording_start(&disp);
@@ -125,7 +125,7 @@ static void on_gps_wait() {
     }
 
     // Check if fix just became ready
-    if (gps.fix_tracker.ready && !gps_fix_ready) {
+    if (gps_sensor_fix_ready(&gps) && !gps_fix_ready) {
         LOG("REC", "GPS fix ready, waiting for user confirmation\n");
         gps_fix_ready = true;
     }

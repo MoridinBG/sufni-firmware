@@ -435,7 +435,7 @@ bool live_stream_core0_start(const struct live_start_request *req, struct live_s
             }
             resp->accepted_gps_fix_hz = 1000u / resp->gps_fix_interval_ms;
 
-            if (!gps.power_on(&gps)) {
+            if (!gps_sensor_power_on(&gps)) {
                 LOG("LIVE", "Start failed: GPS power_on failed\n");
                 resp->accepted_gps_fix_hz = 0u;
                 resp->gps_fix_interval_ms = 0u;
@@ -444,13 +444,13 @@ bool live_stream_core0_start(const struct live_start_request *req, struct live_s
                                              GPS_DEFAULT_CONSTELLATION_BDS, GPS_DEFAULT_CONSTELLATION_QZSS)) {
                 LOG("LIVE", "Start failed: GPS configure failed (interval=%u ms)\n",
                     (unsigned)resp->gps_fix_interval_ms);
-                gps.power_off(&gps);
+                gps_sensor_power_off(&gps);
                 resp->accepted_gps_fix_hz = 0u;
                 resp->gps_fix_interval_ms = 0u;
             } else if (!add_repeating_timer_us(LIVE_GPS_RX_DRAIN_INTERVAL_US, live_gps_timer_cb, NULL,
                                                &live_runtime.gps_timer)) {
                 LOG("LIVE", "Start failed: GPS RX drain timer failed\n");
-                gps.power_off(&gps);
+                gps_sensor_power_off(&gps);
                 resp->accepted_gps_fix_hz = 0u;
                 resp->gps_fix_interval_ms = 0u;
             } else {
@@ -568,7 +568,7 @@ void live_stream_core0_stop(void) {
             live_publish_slot(header, LIVE_STREAM_TYPE_GPS, &live_stream_shared.gps_stats);
             live_runtime.current_gps_slot = -1;
         }
-        gps.power_off(&gps);
+        gps_sensor_power_off(&gps);
     }
 #endif
 

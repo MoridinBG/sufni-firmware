@@ -25,6 +25,14 @@ void gps_sensor_process(struct gps_sensor *gps) {
 
 bool gps_sensor_fix_ready(struct gps_sensor *gps) { return gps->fix_tracker.ready; }
 
+void gps_sensor_reset_fix_tracker(struct gps_sensor *gps) {
+    if (gps == NULL) {
+        return;
+    }
+
+    gps->fix_tracker = (struct gps_fix_tracker){0};
+}
+
 #define GPS_FIX_READY_SAMPLES  10
 #define GPS_FIX_MIN_SATELITES  6
 #define GPS_FIX_EPE_THRESHOLD  6.0f
@@ -71,17 +79,25 @@ bool gps_sensor_cold_start(struct gps_sensor *gps) {
 }
 
 bool gps_sensor_power_on(struct gps_sensor *gps) {
-    if (gps->power_on) {
-        return gps->power_on(gps);
+    bool ok;
+
+    gps_sensor_reset_fix_tracker(gps);
+    if (gps == NULL || gps->power_on == NULL) {
+        return false;
     }
-    return false;
+    ok = gps->power_on(gps);
+    gps_sensor_reset_fix_tracker(gps);
+    return ok;
 }
 
 bool gps_sensor_power_off(struct gps_sensor *gps) {
-    if (gps->power_off) {
-        return gps->power_off(gps);
+    bool ok = false;
+
+    if (gps != NULL && gps->power_off != NULL) {
+        ok = gps->power_off(gps);
     }
-    return false;
+    gps_sensor_reset_fix_tracker(gps);
+    return ok;
 }
 
 uint32_t gps_sensor_rx_overflow_count(struct gps_sensor *gps) {

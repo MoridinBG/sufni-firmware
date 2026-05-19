@@ -106,7 +106,7 @@ static void recording_handle_storage_failure(int32_t backend_status) {
 
 #if HAS_GPS
     if (gps.available && !skip_gps_recording) {
-        gps.power_off(&gps);
+        gps_sensor_power_off(&gps);
         LOG("REC", "GPS powered off\n");
     }
 #endif
@@ -161,7 +161,7 @@ static void recording_abort_buffer_starvation(const char *source) {
         gps_timer_running = false;
     }
     if (gps.available && !skip_gps_recording) {
-        gps.power_off(&gps);
+        gps_sensor_power_off(&gps);
         LOG("REC", "GPS powered off\n");
     }
 #endif
@@ -1004,7 +1004,7 @@ void recording_stop(void) {
     cancel_repeating_timer(&gps_timer);
     gps_timer_running = false;
     if (gps.available && !skip_gps_recording) {
-        gps.power_off(&gps);
+        gps_sensor_power_off(&gps);
         LOG("REC", "GPS powered off\n");
     }
 #endif

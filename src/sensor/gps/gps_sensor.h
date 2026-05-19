@@ -141,6 +141,7 @@ bool gps_sensor_configure(struct gps_sensor *gps, uint16_t fix_interval_ms, bool
                           bool galileo_en, bool bds_en, bool qzss_en);
 void gps_sensor_process(struct gps_sensor *gps);
 bool gps_sensor_fix_ready(struct gps_sensor *gps);
+void gps_sensor_reset_fix_tracker(struct gps_sensor *gps);
 void gps_update_fix_tracker(struct gps_sensor *gps, const struct gps_telemetry *telemetry);
 bool gps_sensor_hot_start(struct gps_sensor *gps);
 bool gps_sensor_cold_start(struct gps_sensor *gps);
