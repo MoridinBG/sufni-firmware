@@ -427,8 +427,8 @@ bool live_stream_core0_start(const struct live_start_request *req, struct live_s
         if (!gps.available) {
             LOG("LIVE", "Start failed: GPS not available\n");
         } else {
-            resp->accepted_gps_fix_hz =
-                live_requested_rate_or_default(req->requested_gps_fix_hz, 1, LIVE_MAX_GPS_FIX_HZ);
+            resp->accepted_gps_fix_hz = live_requested_rate_or_default(req->requested_gps_fix_hz,
+                                                                       config.gps_sample_rate, LIVE_MAX_GPS_FIX_HZ);
             resp->gps_fix_interval_ms = 1000u / resp->accepted_gps_fix_hz;
             if (resp->gps_fix_interval_ms == 0u) {
                 resp->gps_fix_interval_ms = 1u;
