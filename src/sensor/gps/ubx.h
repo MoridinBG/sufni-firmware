@@ -6,26 +6,30 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// UBX payload and message IDs used by the generic transport and M8N policy.
+// UBX payload and message IDs used by the generic transport and GPS drivers.
 #define UBX_MAX_PAYLOAD 512
 
 #define UBX_CLASS_NAV  0x01
 #define UBX_CLASS_RXM  0x02
 #define UBX_CLASS_ACK  0x05
 #define UBX_CLASS_CFG  0x06
+#define UBX_CLASS_MON  0x0A
 #define UBX_CLASS_NMEA 0xF0
 
-#define UBX_ID_ACK_NACK  0x00
-#define UBX_ID_ACK_ACK   0x01
-#define UBX_ID_CFG_PRT   0x00
-#define UBX_ID_CFG_MSG   0x01
-#define UBX_ID_CFG_RST   0x04
-#define UBX_ID_CFG_RATE  0x08
-#define UBX_ID_CFG_CFG   0x09
-#define UBX_ID_CFG_NAV5  0x24
-#define UBX_ID_CFG_GNSS  0x3E
-#define UBX_ID_NAV_PVT   0x07
-#define UBX_ID_RXM_PMREQ 0x41
+#define UBX_ID_ACK_NACK   0x00
+#define UBX_ID_ACK_ACK    0x01
+#define UBX_ID_CFG_PRT    0x00
+#define UBX_ID_CFG_MSG    0x01
+#define UBX_ID_CFG_RST    0x04
+#define UBX_ID_CFG_RATE   0x08
+#define UBX_ID_CFG_CFG    0x09
+#define UBX_ID_CFG_NAV5   0x24
+#define UBX_ID_CFG_GNSS   0x3E
+#define UBX_ID_CFG_VALSET 0x8A
+#define UBX_ID_CFG_VALGET 0x8B
+#define UBX_ID_MON_VER    0x04
+#define UBX_ID_NAV_PVT    0x07
+#define UBX_ID_RXM_PMREQ  0x41
 
 // Called for each checksum-valid UBX frame delivered by the transport.
 typedef void (*ubx_frame_handler_t)(void *context, uint8_t cls, uint8_t id, const uint8_t *payload, uint16_t len);

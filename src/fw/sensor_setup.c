@@ -37,6 +37,24 @@ struct gps_sensor gps = {
     .power_on = m8n_power_on,
     .power_off = m8n_power_off,
 };
+#elif GPS_MODULE == GPS_M10
+#include "../sensor/gps/m10.h"
+
+struct gps_sensor gps = {
+    .type = GPS_TYPE_M10,
+    .protocol = GPS_PROTOCOL_UART,
+    .comm.uart = {GPS_UART_INST, GPS_PIN_TX, GPS_PIN_RX, GPS_BAUD_RATE},
+    .available = false,
+    .on_fix = NULL,
+    .init = m10_init,
+    .configure = m10_configure,
+    .process = m10_process,
+    .send_command = m10_send_command,
+    .hot_start = m10_hot_start,
+    .cold_start = m10_cold_start,
+    .power_on = m10_power_on,
+    .power_off = m10_power_off,
+};
 #else
 struct gps_sensor gps = {.available = false};
 #endif

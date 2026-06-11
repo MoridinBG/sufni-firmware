@@ -261,6 +261,13 @@ elseif(GPS_MODULE STREQUAL "M8N")
         src/sensor/gps/ubx.c
     )
     target_compile_definitions(sufni-suspension-telemetry PUBLIC GPS_MODULE=GPS_M8N)
+elseif(GPS_MODULE STREQUAL "M10")
+    target_sources(sufni-suspension-telemetry PRIVATE
+        src/sensor/gps/m10.c
+        src/sensor/gps/m10_config.c
+        src/sensor/gps/ubx.c
+    )
+    target_compile_definitions(sufni-suspension-telemetry PUBLIC GPS_MODULE=GPS_M10)
 else()
     target_compile_definitions(sufni-suspension-telemetry PUBLIC GPS_MODULE=GPS_NONE)
 endif()

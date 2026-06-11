@@ -13,6 +13,7 @@ enum gps_type {
     GPS_TYPE_LC76G,
     GPS_TYPE_GENERIC_NMEA,
     GPS_TYPE_M8N,
+    GPS_TYPE_M10,
 };
 
 // Communication Protocol Abstraction
@@ -44,7 +45,7 @@ enum {
     GPS_DEFAULT_CONSTELLATION_GPS = true,
     GPS_DEFAULT_CONSTELLATION_GLONASS = true,
     GPS_DEFAULT_CONSTELLATION_GALILEO = true,
-    GPS_DEFAULT_CONSTELLATION_BDS = false,
+    GPS_DEFAULT_CONSTELLATION_BDS = true,
     GPS_DEFAULT_CONSTELLATION_QZSS = false,
 };
 
