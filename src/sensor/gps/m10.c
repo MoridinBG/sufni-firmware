@@ -13,6 +13,7 @@
 #define M10_NAV_PVT_PAYLOAD_LEN 92
 #define M10_BAUD_SAMPLE_MS      1200
 #define M10_WAKE_SETTLE_MS      100
+#define M10_NAV_PVT_LOG_MS      3000
 
 struct m10_autobaud_state {
     uint32_t ubx_count;
@@ -61,6 +62,7 @@ static void m10_autobaud_process_nmea_byte(uint8_t byte) {
 }
 
 static void m10_on_nav_pvt(const uint8_t *payload) {
+    static uint32_t last_log_ms = 0;
     uint16_t year = ubx_read_u16(payload, 4);
     uint8_t month = payload[6];
     uint8_t day = payload[7];
@@ -113,6 +115,12 @@ static void m10_on_nav_pvt(const uint8_t *payload) {
     };
 
     gps_update_fix_tracker(&gps, &built);
+    uint32_t now_ms = built.last_update_ms;
+    if (last_log_ms == 0 || now_ms - last_log_ms >= M10_NAV_PVT_LOG_MS || built.fix_mode != GPS_FIX_NONE) {
+        LOG("M10", "NAV-PVT fix_type=%u flags=0x%02x sats=%u h_acc=%.2fm v_acc=%.2fm epe=%.2fm\n", fix_type, flags,
+            num_sv, h_acc_m, v_acc_m, built.epe_3d);
+        last_log_ms = now_ms;
+    }
     if (gps.on_fix) {
         gps.on_fix(&built);
     }

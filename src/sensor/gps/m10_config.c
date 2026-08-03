@@ -29,6 +29,7 @@
 #define M10_CFG_KEY_SIGNAL_GAL_E1_ENA    0x10310007u
 #define M10_CFG_KEY_SIGNAL_BDS_ENA       0x10310022u
 #define M10_CFG_KEY_SIGNAL_BDS_B1_ENA    0x1031000du
+#define M10_CFG_KEY_SIGNAL_BDS_B1C_ENA   0x1031000fu
 #define M10_CFG_KEY_SIGNAL_QZSS_ENA      0x10310024u
 #define M10_CFG_KEY_SIGNAL_QZSS_L1CA_ENA 0x10310012u
 #define M10_CFG_KEY_SIGNAL_GLO_ENA       0x10310025u
@@ -169,8 +170,8 @@ static bool m10_cfg_valget(const struct m10_ubx_io *io, const struct m10_cfg_key
     return true;
 }
 
-static bool m10_cfg_valset_ram(const struct m10_ubx_io *io, const struct m10_cfg_value *values, size_t value_count,
-                               bool wait_for_ack) {
+static bool m10_cfg_valset_ram(const struct m10_ubx_io *io, const char *label, const struct m10_cfg_value *values,
+                               size_t value_count, bool wait_for_ack) {
     uint8_t payload[160] = {0};
     uint16_t payload_len = 4;
     payload[0] = 0;
@@ -183,7 +184,7 @@ static bool m10_cfg_valset_ram(const struct m10_ubx_io *io, const struct m10_cfg
         }
     }
 
-    LOG("M10", "VALSET RAM items=%u len=%u\n", (unsigned)value_count, payload_len);
+    LOG("M10", "VALSET RAM %s items=%u len=%u\n", label != NULL ? label : "?", (unsigned)value_count, payload_len);
     if (!wait_for_ack) {
         ubx_send(io->gps, UBX_CLASS_CFG, UBX_ID_CFG_VALSET, payload, payload_len);
         return true;
@@ -281,43 +282,91 @@ bool m10_config_set_uart_baud(const struct m10_ubx_io *io, uint target_baud) {
     };
 
     LOG("M10", "Switch UART baud %u -> %u\n", io->gps->comm.uart.baudrate, target_baud);
-    return m10_cfg_valset_ram(io, values, sizeof(values) / sizeof(values[0]), false);
+    return m10_cfg_valset_ram(io, "baud", values, sizeof(values) / sizeof(values[0]), false);
+}
+
+static bool m10_config_signal_pair(const struct m10_ubx_io *io, const char *label, uint32_t system_key,
+                                   uint32_t signal_key, bool enabled) {
+    const struct m10_cfg_value values[] = {
+        {system_key, enabled ? 1u : 0u},
+        {signal_key, enabled ? 1u : 0u},
+    };
+
+    bool ok = m10_cfg_valset_ram(io, label, values, sizeof(values) / sizeof(values[0]), true);
+    if (!ok) {
+        LOG("M10", "Signal config rejected for %s=%u; continuing with receiver defaults\n", label, enabled ? 1u : 0u);
+    }
+    return ok;
+}
+
+static bool m10_config_bds_b1c(const struct m10_ubx_io *io, bool enabled) {
+    const struct m10_cfg_value values[] = {
+        {M10_CFG_KEY_SIGNAL_BDS_ENA, enabled ? 1u : 0u},
+        {M10_CFG_KEY_SIGNAL_BDS_B1_ENA, 0},
+        {M10_CFG_KEY_SIGNAL_BDS_B1C_ENA, enabled ? 1u : 0u},
+    };
+
+    bool ok = m10_cfg_valset_ram(io, "BDS-B1C", values, sizeof(values) / sizeof(values[0]), true);
+    if (!ok) {
+        LOG("M10", "Signal config rejected for BDS-B1C=%u; continuing with receiver defaults\n", enabled ? 1u : 0u);
+    }
+    return ok;
 }
 
 bool m10_configure_receiver(const struct m10_ubx_io *io, uint16_t fix_interval_ms, bool gps_en, bool glonass_en,
                             bool galileo_en, bool bds_en, bool qzss_en) {
     uint16_t meas_rate_ms = m10_clamp_fix_interval(fix_interval_ms);
-    const struct m10_cfg_value values[] = {
-        {M10_CFG_KEY_UART1_ENABLED, 1},
-        {M10_CFG_KEY_UART1_BAUDRATE, io->gps->comm.uart.baudrate},
+    const struct m10_cfg_value protocol_values[] = {
         {M10_CFG_KEY_UART1INPROT_UBX, 1},
         {M10_CFG_KEY_UART1INPROT_NMEA, 0},
         {M10_CFG_KEY_UART1OUTPROT_UBX, 1},
         {M10_CFG_KEY_UART1OUTPROT_NMEA, 0},
+    };
+    const struct m10_cfg_value rate_values[] = {
         {M10_CFG_KEY_RATE_MEAS, meas_rate_ms},
         {M10_CFG_KEY_RATE_NAV, 1},
         {M10_CFG_KEY_RATE_TIMEREF, 0},
         {M10_CFG_KEY_NAVSPG_DYNMODEL, 4},
+    };
+    const struct m10_cfg_value msgout_values[] = {
         {M10_CFG_KEY_MSGOUT_NAV_PVT_UART1, 1},
         {M10_CFG_KEY_MSGOUT_NAV_SAT_UART1, 0},
-        {M10_CFG_KEY_SIGNAL_GPS_ENA, gps_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_GPS_L1CA_ENA, gps_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_SBAS_ENA, 0},
-        {M10_CFG_KEY_SIGNAL_SBAS_L1CA_ENA, 0},
-        {M10_CFG_KEY_SIGNAL_GAL_ENA, galileo_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_GAL_E1_ENA, galileo_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_BDS_ENA, bds_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_BDS_B1_ENA, bds_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_QZSS_ENA, qzss_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_QZSS_L1CA_ENA, qzss_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_GLO_ENA, glonass_en ? 1u : 0u},
-        {M10_CFG_KEY_SIGNAL_GLO_L1_ENA, glonass_en ? 1u : 0u},
     };
+    const struct m10_cfg_value nav_pvt_msgout_value[] = {
+        {M10_CFG_KEY_MSGOUT_NAV_PVT_UART1, 1},
+    };
+    bool signals_ok = true;
 
     LOG("M10", "Configure RAM: fix=%ums gps=%d glo=%d gal=%d bds=%d qzss=%d\n", meas_rate_ms, gps_en, glonass_en,
         galileo_en, bds_en, qzss_en);
-    if (!m10_cfg_valset_ram(io, values, sizeof(values) / sizeof(values[0]), true)) {
-        return false;
+    if (!m10_cfg_valset_ram(io, "protocol", protocol_values, sizeof(protocol_values) / sizeof(protocol_values[0]),
+                            true)) {
+        LOG("M10", "Protocol config rejected; continuing with current UART protocols\n");
+    }
+    if (!m10_cfg_valset_ram(io, "rate", rate_values, sizeof(rate_values) / sizeof(rate_values[0]), true)) {
+        LOG("M10", "Rate/navigation model config rejected; continuing with receiver defaults\n");
+    }
+    if (!m10_cfg_valset_ram(io, "msgout", msgout_values, sizeof(msgout_values) / sizeof(msgout_values[0]), true)) {
+        LOG("M10", "Combined message config rejected; retrying NAV-PVT only\n");
+        if (!m10_cfg_valset_ram(io, "nav-pvt", nav_pvt_msgout_value,
+                                sizeof(nav_pvt_msgout_value) / sizeof(nav_pvt_msgout_value[0]), true)) {
+            return false;
+        }
+    }
+
+    signals_ok &=
+        m10_config_signal_pair(io, "SBAS", M10_CFG_KEY_SIGNAL_SBAS_ENA, M10_CFG_KEY_SIGNAL_SBAS_L1CA_ENA, false);
+    signals_ok &=
+        m10_config_signal_pair(io, "GPS", M10_CFG_KEY_SIGNAL_GPS_ENA, M10_CFG_KEY_SIGNAL_GPS_L1CA_ENA, gps_en);
+    signals_ok &=
+        m10_config_signal_pair(io, "GAL", M10_CFG_KEY_SIGNAL_GAL_ENA, M10_CFG_KEY_SIGNAL_GAL_E1_ENA, galileo_en);
+    signals_ok &= m10_config_bds_b1c(io, bds_en);
+    signals_ok &=
+        m10_config_signal_pair(io, "QZSS", M10_CFG_KEY_SIGNAL_QZSS_ENA, M10_CFG_KEY_SIGNAL_QZSS_L1CA_ENA, qzss_en);
+    signals_ok &=
+        m10_config_signal_pair(io, "GLO", M10_CFG_KEY_SIGNAL_GLO_ENA, M10_CFG_KEY_SIGNAL_GLO_L1_ENA, glonass_en);
+    if (!signals_ok) {
+        LOG("M10", "One or more signal configs were rejected; core NAV-PVT config remains active\n");
     }
 
     uint8_t payload[UBX_MAX_PAYLOAD];
