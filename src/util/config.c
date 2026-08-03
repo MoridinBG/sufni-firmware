@@ -13,7 +13,7 @@
 #define CONFIG_DEFAULT_COUNTRY_CODE "HU"
 #define CONFIG_DEFAULT_INITIALIZER                                                                                     \
     {                                                                                                                  \
-        .wifi_mode = WIFI_MODE_STA,                                                                                    \
+        .wifi_mode = WIFI_MODE_AP,                                                                                    \
         .sta_ssid = "sst",                                                                                             \
         .sta_psk = "changemeplease",                                                                                   \
         .ap_ssid = "SufniDAQ",                                                                                         \
