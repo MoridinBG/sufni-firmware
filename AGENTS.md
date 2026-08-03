@@ -99,5 +99,5 @@ map to station credentials.
 - Sensor drivers use function-pointer structs with compile-time selection in `sensor_setup.c`; follow that pattern for new
   sensors.
 - Avoid editing `external/` unless the task is explicitly about vendored dependencies.
-- `plans/` contains design notes and planning artifacts. Do not treat it as more authoritative than current source,
-  protocol headers, or the maintained specs unless a task targets those files.
+- `docs/plans/` contains design notes and planning artifacts. Do not read those, unless explicitly asked to. 
+  Do not read the plan files, do not consider them.

@@ -4,7 +4,7 @@
 
 The firmware exposes a framed management protocol on the existing TCP server port `1557` alongside the unchanged `LIVE` protocol. Clients must begin the connection with the management magic value so the server can select the `MGMT` protocol instead of `LIVE`.
 
-The TCP service is advertised via mDNS as `_gosst._tcp` so clients can discover the device on the local network.
+The TCP service is advertised via mDNS as `_sufni._tcp` so clients can discover the device on the local network.
 
 The server accepts one client at a time. Management traffic is request-ID based, little-endian, and length-prefixed. A connected management client occupies the listener exclusively, so there is never a concurrent `LIVE` client.
 

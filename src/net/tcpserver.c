@@ -15,6 +15,8 @@
 #define TCP_PORT    1557
 #define POLL_TIME_S 5
 
+static const char live_protocol_txt[] = "live_proto=2";
+
 struct tcpserver_protocol_registration {
     enum tcpserver_protocol_mode mode;
     const struct tcpserver_protocol_ops *ops;
@@ -37,6 +39,9 @@ static void mdns_srv_txt(struct mdns_service *service, void *txt_userdata) {
 
     err_t res = mdns_resp_add_service_txtitem(service, txt, (uint8_t)strlen(txt));
     LWIP_ERROR("mdns add service txt failed\n", (res == ERR_OK), return);
+
+    res = mdns_resp_add_service_txtitem(service, live_protocol_txt, (uint8_t)(sizeof(live_protocol_txt) - 1));
+    LWIP_ERROR("mdns add live protocol txt failed\n", (res == ERR_OK), return);
 }
 
 static void tcpserver_reset_connection_state(struct tcpserver *server) {
@@ -437,7 +442,7 @@ bool tcpserver_init(struct tcpserver *server, const struct tcpserver_options *op
 
         if (mdns_resp_add_netif(server->netif, "sufni_telemetry_daq") == ERR_OK) {
             server->mdns_netif_added = true;
-            server->mdns_slot = mdns_resp_add_service(server->netif, "sufnidaq", "_gosst", DNSSD_PROTO_TCP, TCP_PORT,
+            server->mdns_slot = mdns_resp_add_service(server->netif, "sufnidaq", "_sufni", DNSSD_PROTO_TCP, TCP_PORT,
                                                       mdns_srv_txt, NULL);
             if (server->mdns_slot >= 0) {
                 server->mdns_service_added = true;

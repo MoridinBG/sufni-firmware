@@ -350,7 +350,7 @@ On WiFi connect, syncs time from a configurable NTP server via SNTP. Updates bot
 
 ### TCP server (remote access and live preview)
 
-The TCP server listens on port 1557 with mDNS service `_gosst._tcp` in both AP and STA WiFi modes — WiFi mode is a link-layer choice only. The mDNS TXT record includes `bid=<hex>` with the board's unique ID (`pico_unique_board_id_t`), allowing clients to distinguish multiple boards on the same network. Core 1 owns the server loop while Core 0 remains in the `SERVE_TCP` state handler. Both the management protocol and the live preview protocol are accepted on the same connection; protocol selection happens per-connection from the magic bytes.
+The TCP server listens on port 1557 with mDNS service `_sufni._tcp` in both AP and STA WiFi modes — WiFi mode is a link-layer choice only. The mDNS TXT records include `bid=<hex>` with the board's unique ID (`pico_unique_board_id_t`), allowing clients to distinguish multiple boards on the same network, and `live_proto=2` for LIVE protocol discovery. Core 1 owns the server loop while Core 0 remains in the `SERVE_TCP` state handler. Both the management protocol and the live preview protocol are accepted on the same connection; protocol selection happens per-connection from the magic bytes.
 
 The server uses a pluggable protocol handler architecture. On each new connection, the first bytes are matched against registered protocol detectors. Two protocols are supported:
 

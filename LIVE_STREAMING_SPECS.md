@@ -4,7 +4,7 @@
 
 The firmware exposes an on-demand live streaming protocol on TCP port `1557`. A client connects, selects the `LIVE` protocol by sending the live magic value first, and then negotiates a live session with independent requested rates for travel, IMU, and GPS.
 
-The TCP service is advertised via mDNS as `_gosst._tcp` so clients can discover the device on the local network.
+The TCP service is advertised via mDNS as `_sufni._tcp` so clients can discover the device on the local network. Its TXT records include `live_proto=2` to identify LIVE v2 support and `bid=<hex>` to identify the board.
 
 Current protocol constraints:
 

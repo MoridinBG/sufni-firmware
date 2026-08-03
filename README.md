@@ -118,7 +118,7 @@ The device can operate in either **STA** (station) or **AP** (access point) mode
 - **STA mode** — the device joins an existing WiFi network using `STA_SSID` / `STA_PSK`. Use this when the trailhead, garage, or workshop has WiFi coverage and you want the device on the same LAN as your phone or laptop. NTP time sync requires an internet-connected network in this mode.
 - **AP mode** — the device creates its own WiFi network using `AP_SSID` / `AP_PSK` and runs a built-in DHCP server. Clients connect directly to the device. Use this in the field where no infrastructure WiFi is available. NTP sync is skipped; time falls back to the on-board DS3231 RTC.
 
-The TCP server (port 1557, mDNS service `_gosst._tcp`) and management protocol work identically in both modes — the choice is purely a link-layer one. The mDNS TXT record advertises a `bid=<hex>` board ID so multiple devices can be distinguished on the same network.
+The TCP server (port 1557, mDNS service `_sufni._tcp`) and management protocol work identically in both modes — the choice is purely a link-layer one. The mDNS TXT records advertise a `bid=<hex>` board ID so multiple devices can be distinguished on the same network and `live_proto=2` for LIVE protocol discovery.
 
 In general, only a single client can connect to the device.
 
