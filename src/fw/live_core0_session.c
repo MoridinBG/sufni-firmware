@@ -341,7 +341,7 @@ bool live_stream_core0_start(const struct live_start_request *req, struct live_s
 
     if ((requested_mask & (LIVE_SENSOR_INSTANCE_MASK_TRAVEL | LIVE_SENSOR_INSTANCE_MASK_IMU)) != 0u &&
         !calibration_refresh_active_sensors()) {
-        LOG("LIVE", "Start continuing without calibrated travel/IMU: calibration refresh failed\n");
+        LOG("LIVE", "Start continuing with available IMU only: calibration refresh failed\n");
         calibration_ready = false;
     }
 
@@ -373,8 +373,8 @@ bool live_stream_core0_start(const struct live_start_request *req, struct live_s
         if ((resp->accepted_sensor_mask & LIVE_SENSOR_INSTANCE_MASK_TRAVEL) == 0u) {
             LOG("LIVE", "Start failed: no travel sensors available\n");
         } else {
-            resp->accepted_travel_hz = live_requested_rate_or_default(req->requested_travel_hz,
-                                                                      config.travel_sample_rate, LIVE_MAX_TRAVEL_HZ);
+            resp->accepted_travel_hz =
+                live_requested_rate_or_default(req->requested_travel_hz, config.travel_sample_rate, LIVE_MAX_TRAVEL_HZ);
             resp->travel_period_us = 1000000u / resp->accepted_travel_hz;
             resp->accepted_travel_hz = 1000000u / resp->travel_period_us;
             live_runtime.travel_period_us = resp->travel_period_us;
@@ -384,23 +384,22 @@ bool live_stream_core0_start(const struct live_start_request *req, struct live_s
 #if HAS_IMU
     if ((requested_mask & LIVE_SENSOR_INSTANCE_MASK_IMU) != 0u) {
         if (!calibration_ready) {
-            LOG("LIVE", "Start skipped: IMU sensors unavailable without calibration refresh\n");
-        } else {
-            if ((requested_mask & LIVE_SENSOR_INSTANCE_MASK_FRAME_IMU) != 0u && imu_frame.available) {
-                resp->accepted_sensor_mask |= LIVE_SENSOR_INSTANCE_MASK_FRAME_IMU;
-                resp->active_imu_count++;
-                resp->active_imu_mask |= 0x01u;
-            }
-            if ((requested_mask & LIVE_SENSOR_INSTANCE_MASK_FORK_IMU) != 0u && imu_fork.available) {
-                resp->accepted_sensor_mask |= LIVE_SENSOR_INSTANCE_MASK_FORK_IMU;
-                resp->active_imu_count++;
-                resp->active_imu_mask |= 0x02u;
-            }
-            if ((requested_mask & LIVE_SENSOR_INSTANCE_MASK_REAR_IMU) != 0u && imu_rear.available) {
-                resp->accepted_sensor_mask |= LIVE_SENSOR_INSTANCE_MASK_REAR_IMU;
-                resp->active_imu_count++;
-                resp->active_imu_mask |= 0x04u;
-            }
+            LOG("LIVE", "Starting IMU with existing/default calibration\n");
+        }
+        if ((requested_mask & LIVE_SENSOR_INSTANCE_MASK_FRAME_IMU) != 0u && imu_frame.available) {
+            resp->accepted_sensor_mask |= LIVE_SENSOR_INSTANCE_MASK_FRAME_IMU;
+            resp->active_imu_count++;
+            resp->active_imu_mask |= 0x01u;
+        }
+        if ((requested_mask & LIVE_SENSOR_INSTANCE_MASK_FORK_IMU) != 0u && imu_fork.available) {
+            resp->accepted_sensor_mask |= LIVE_SENSOR_INSTANCE_MASK_FORK_IMU;
+            resp->active_imu_count++;
+            resp->active_imu_mask |= 0x02u;
+        }
+        if ((requested_mask & LIVE_SENSOR_INSTANCE_MASK_REAR_IMU) != 0u && imu_rear.available) {
+            resp->accepted_sensor_mask |= LIVE_SENSOR_INSTANCE_MASK_REAR_IMU;
+            resp->active_imu_count++;
+            resp->active_imu_mask |= 0x04u;
         }
 
         if (resp->active_imu_count == 0u) {
@@ -427,8 +426,8 @@ bool live_stream_core0_start(const struct live_start_request *req, struct live_s
         if (!gps.available) {
             LOG("LIVE", "Start failed: GPS not available\n");
         } else {
-            resp->accepted_gps_fix_hz = live_requested_rate_or_default(req->requested_gps_fix_hz,
-                                                                       config.gps_sample_rate, LIVE_MAX_GPS_FIX_HZ);
+            resp->accepted_gps_fix_hz =
+                live_requested_rate_or_default(req->requested_gps_fix_hz, config.gps_sample_rate, LIVE_MAX_GPS_FIX_HZ);
             resp->gps_fix_interval_ms = 1000u / resp->accepted_gps_fix_hz;
             if (resp->gps_fix_interval_ms == 0u) {
                 resp->gps_fix_interval_ms = 1u;

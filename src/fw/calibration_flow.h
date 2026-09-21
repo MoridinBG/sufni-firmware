@@ -32,7 +32,7 @@ bool calibration_run(struct calibration_ctx *ctx);
 
 // Load calibration from file and apply to sensors
 // Call this before starting recording
-// Returns true if at least one travel sensor is available
+// Returns true if at least one travel or IMU sensor is available
 bool calibration_apply_to_sensors(struct calibration_ctx *ctx);
 
 // Reload stored calibration and apply it to the current global sensor instances.

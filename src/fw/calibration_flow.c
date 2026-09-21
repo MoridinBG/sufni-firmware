@@ -18,6 +18,14 @@ static bool has_any_imu(struct calibration_ctx *ctx) {
            (ctx->imu_rear && ctx->imu_rear->available);
 }
 
+static bool has_any_available_travel(struct calibration_ctx *ctx) {
+    return ctx->fork->check_availability(ctx->fork) || ctx->shock->check_availability(ctx->shock);
+}
+
+static bool has_any_recordable_sensor(struct calibration_ctx *ctx) {
+    return has_any_available_travel(ctx) || has_any_imu(ctx);
+}
+
 // Idle display update
 static void idle_update(struct calibration_ctx *ctx, const char *message) {
     bool battery = on_battery();
@@ -263,19 +271,38 @@ bool calibration_run(struct calibration_ctx *ctx) {
             LOG("CAL", "Retry attempt %d/%d\n", attempt + 1, CAL_MAX_RETRIES);
         }
 
-        // Travel calibration - expanded position
-        idle_update(ctx, "CAL EXP");
-        wait_for_left_button(ctx, "CAL EXP");
+        if (has_any_available_travel(ctx)) {
+            // Travel calibration - expanded position
+            idle_update(ctx, "CAL EXP");
+            wait_for_left_button(ctx, "CAL EXP");
 
-        if (!do_travel_expanded(ctx)) {
-            continue;
-        }
+            if (!do_travel_expanded(ctx)) {
+                continue;
+            }
 
-        // Travel calibration - compressed position
-        idle_update(ctx, "CAL COMP");
-        wait_for_left_button(ctx, "CAL COMP");
+            // Travel calibration - compressed position
+            idle_update(ctx, "CAL COMP");
+            wait_for_left_button(ctx, "CAL COMP");
 
-        if (!do_travel_compressed(ctx)) {
+            if (!do_travel_compressed(ctx)) {
+                continue;
+            }
+        } else if (has_any_imu(ctx)) {
+            struct travel_cal_data travel = {
+                .fork_baseline = 0xffff,
+                .fork_inverted = 0,
+                .shock_baseline = 0xffff,
+                .shock_inverted = 0,
+            };
+
+            LOG("CAL", "No travel sensors found; creating placeholder travel calibration for IMU-only use\n");
+            if (!calibration_create_with_travel(&travel)) {
+                continue;
+            }
+        } else {
+            LOG("CAL", "No travel or IMU sensors available for calibration\n");
+            display_message(ctx->disp, "NO SENS");
+            sleep_ms(1000);
             continue;
         }
 
@@ -304,9 +331,9 @@ bool calibration_run(struct calibration_ctx *ctx) {
 }
 
 bool calibration_apply_to_sensors(struct calibration_ctx *ctx) {
-    // Wait for at least one travel sensor
+    // Wait for at least one recordable sensor. Travel can be absent for IMU-only bench tests.
     absolute_time_t timeout = make_timeout_time_ms(3000);
-    while (!(ctx->fork->check_availability(ctx->fork) || ctx->shock->check_availability(ctx->shock))) {
+    while (!has_any_recordable_sensor(ctx)) {
         if (absolute_time_diff_us(get_absolute_time(), timeout) < 0) {
             return false;
         }
@@ -320,7 +347,7 @@ bool calibration_apply_to_sensors(struct calibration_ctx *ctx) {
 
     apply_loaded_calibration(ctx, &data);
 
-    return ctx->fork->available || ctx->shock->available;
+    return ctx->fork->available || ctx->shock->available || has_any_imu(ctx);
 }
 
 bool calibration_refresh_active_sensors(void) {

@@ -86,6 +86,8 @@ static uint32_t temperature_starvation_count = 0;
 static void recording_reclaim_returned_buffers(void);
 static bool recording_wait_for_backend_event(enum core1_dispatch_event expected_event, int32_t *backend_status);
 
+static bool recording_has_travel_source(void) { return fork_sensor.available || shock_sensor.available; }
+
 static void recording_error(ssd1306_t *disp, const char *message) {
     display_message(disp, message);
     while (true) { tight_loop_contents(); }
@@ -909,6 +911,7 @@ void recording_reset_buffers(void) {
 void recording_start(ssd1306_t *disp) {
     int32_t backend_status = 0;
     char msg[16];
+    bool travel_active;
 
     recording_accepting_samples = false;
     recording_backend_failed = false;
@@ -947,10 +950,15 @@ void recording_start(ssd1306_t *disp) {
 
     recording_accepting_samples = true;
 
-    if (!add_repeating_timer_us(-1000000 / config.travel_sample_rate, travel_cb, NULL, &travel_timer)) {
+    travel_active = recording_has_travel_source();
+    if (travel_active &&
+        !add_repeating_timer_us(-1000000 / config.travel_sample_rate, travel_cb, NULL, &travel_timer)) {
         recording_error(disp, "TEL TMR ERR");
     }
-    travel_timer_running = true;
+    if (!travel_active) {
+        LOG("REC", "No travel sensors available; travel sampling disabled\n");
+    }
+    travel_timer_running = travel_active;
 
 #if HAS_IMU
     bool imu_active = imu_frame.available || imu_fork.available || imu_rear.available;
@@ -977,6 +985,7 @@ void recording_start(ssd1306_t *disp) {
 
 void recording_stop(void) {
     int32_t backend_status = 0;
+    bool travel_active = travel_timer_running || recording_has_travel_source();
     struct travel_record *final_travel_buffer = NULL;
     uint16_t final_travel_count = 0;
 #if HAS_GPS
@@ -997,12 +1006,16 @@ void recording_stop(void) {
     }
 #endif
 
-    cancel_repeating_timer(&travel_timer);
-    travel_timer_running = false;
+    if (travel_timer_running) {
+        cancel_repeating_timer(&travel_timer);
+        travel_timer_running = false;
+    }
 
 #if HAS_GPS
-    cancel_repeating_timer(&gps_timer);
-    gps_timer_running = false;
+    if (gps_timer_running) {
+        cancel_repeating_timer(&gps_timer);
+        gps_timer_running = false;
+    }
     if (gps.available && !skip_gps_recording) {
         gps_sensor_power_off(&gps);
         LOG("REC", "GPS powered off\n");
@@ -1024,9 +1037,9 @@ void recording_stop(void) {
 
     recording_reclaim_returned_buffers();
 
-    if (!recording_detach_final_travel_buffer(&final_travel_buffer, &final_travel_count) ||
-        !recording_submit_buffer(STORAGE_BUFFER_TRAVEL, CHUNK_TYPE_TRAVEL, final_travel_buffer, final_travel_count,
-                                 sizeof(*final_travel_buffer))) {
+    if (travel_active && (!recording_detach_final_travel_buffer(&final_travel_buffer, &final_travel_count) ||
+                          !recording_submit_buffer(STORAGE_BUFFER_TRAVEL, CHUNK_TYPE_TRAVEL, final_travel_buffer,
+                                                   final_travel_count, sizeof(*final_travel_buffer)))) {
         recording_abort_stop_buffer_starvation("TRAVEL");
         recording_disp = NULL;
         return;
